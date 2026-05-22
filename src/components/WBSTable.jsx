@@ -208,30 +208,42 @@ export default function WBSTable({ projectId, tasks, loading, onAdd, onUpdate })
                   </td>
                   <td className="py-1.5 border-r border-gray-100">{cell(task.id, 'assignee', task.assignee)}</td>
                   <td className="py-1.5 px-3 border-r border-gray-100">
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1 bg-gray-200 rounded-full h-1.5">
-                        <div
-                          className={`h-1.5 rounded-full transition-all ${progress >= 100 ? 'bg-green-500' : 'bg-blue-500'}`}
-                          style={{ width: `${progress}%` }}
+                    {editing?.taskId === task.id && editing?.field === 'progress' ? (
+                      /* ── 編輯模式：input 不在可點擊的父 div 內，避免 ▲▼ 事件冒泡重置 ── */
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="number"
+                          min="0" max="100" step="5"
+                          value={editing.value}
+                          autoFocus
+                          onChange={e => setEditing(p => ({
+                            ...p,
+                            value: Math.min(100, Math.max(0, Number(e.target.value) || 0))
+                          }))}
+                          onBlur={saveEdit}
+                          onKeyDown={e => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditing(null) }}
+                          className="w-16 px-1 py-0.5 border border-blue-400 rounded text-xs outline-none text-center"
                         />
+                        <span className="text-xs text-gray-400 flex-shrink-0">%</span>
                       </div>
+                    ) : (
+                      /* ── 顯示模式：點擊才進入編輯 ── */
                       <div
+                        className="flex items-center gap-2 cursor-pointer"
                         onClick={() => startEdit(task.id, 'progress', progress)}
-                        className="text-xs text-gray-500 w-8 text-right cursor-pointer hover:text-blue-600 flex-shrink-0"
+                        title="點擊編輯完成度"
                       >
-                        {editing?.taskId === task.id && editing?.field === 'progress' ? (
-                          <input
-                            type="number" min="0" max="100"
-                            value={editing.value}
-                            autoFocus
-                            onChange={e => setEditing(p => ({ ...p, value: e.target.value }))}
-                            onBlur={saveEdit}
-                            onKeyDown={e => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditing(null) }}
-                            className="w-12 px-1 border border-blue-400 rounded text-xs outline-none"
+                        <div className="flex-1 bg-gray-200 rounded-full h-1.5">
+                          <div
+                            className={`h-1.5 rounded-full transition-all ${progress >= 100 ? 'bg-green-500' : 'bg-blue-500'}`}
+                            style={{ width: `${progress}%` }}
                           />
-                        ) : `${progress}%`}
+                        </div>
+                        <span className="text-xs text-gray-500 w-8 text-right flex-shrink-0 hover:text-blue-600">
+                          {progress}%
+                        </span>
                       </div>
-                    </div>
+                    )}
                   </td>
                   <td className="py-1.5 px-2">
                     <div className="flex gap-0.5 items-center opacity-0 group-hover:opacity-100 transition-opacity justify-center">
