@@ -1,13 +1,11 @@
-import { useState, useCallback } from 'react'
-import { db } from '../firebase'
-import { doc, writeBatch, collection, addDoc } from 'firebase/firestore'
+import { useState } from 'react'
 import { getOrderedTasks, calcDuration, today, addDays, formatDate } from '../utils/wbs'
 import ImportModal from './ImportModal'
 
 const LEVEL_COLORS = ['', 'bg-blue-50', 'bg-green-50', 'bg-amber-50', 'bg-purple-50', 'bg-red-50']
 const LEVEL_BORDER = ['', 'border-l-blue-400', 'border-l-green-400', 'border-l-amber-400', 'border-l-purple-400', 'border-l-red-400']
 
-export default function WBSTable({ projectId, tasks, loading, onAdd, onUpdate }) {
+export default function WBSTable({ projectId, tasks, loading, onAdd, onUpdate, onBatchWrite }) {
   const [editing, setEditing] = useState(null)
   const [showImport, setShowImport] = useState(false)
 
@@ -59,18 +57,11 @@ export default function WBSTable({ projectId, tasks, loading, onAdd, onUpdate })
     )
   }
 
-  const batchUpdate = async (ops) => {
-    const batch = writeBatch(db)
-    ops.forEach(({ id, data }) =>
-      batch.update(doc(db, 'projects', projectId, 'tasks', id), data))
-    await batch.commit()
-  }
+  const batchUpdate = (ops) =>
+    onBatchWrite(ops.map(({ id, data }) => ({ type: 'update', id, data })))
 
-  const batchDelete = async (ids) => {
-    const batch = writeBatch(db)
-    ids.forEach(id => batch.delete(doc(db, 'projects', projectId, 'tasks', id)))
-    await batch.commit()
-  }
+  const batchDelete = (ids) =>
+    onBatchWrite(ids.map(id => ({ type: 'delete', id })))
 
   const getDescendants = (taskId) => {
     const result = []
@@ -298,13 +289,9 @@ export default function WBSTable({ projectId, tasks, loading, onAdd, onUpdate })
   )
 
   async function handleImport(parsedTasks, mode, onProgress) {
-    const tasksRef = collection(db, 'projects', projectId, 'tasks')
-
     // Replace mode: delete all existing tasks first
     if (mode === 'replace' && tasks.length > 0) {
-      const delBatch = writeBatch(db)
-      tasks.forEach(t => delBatch.delete(doc(db, 'projects', projectId, 'tasks', t.id)))
-      await delBatch.commit()
+      onBatchWrite(tasks.map(t => ({ type: 'delete', id: t.id })))
     }
 
     // Offset for append mode (start order after existing root tasks)
@@ -320,7 +307,7 @@ export default function WBSTable({ projectId, tasks, loading, onAdd, onUpdate })
       return (a.wbsCode || '').localeCompare(b.wbsCode || '')
     })
 
-    // idMap: wbsCode → Firestore doc ID (built as we create tasks)
+    // idMap: wbsCode → task ID (built as we create tasks)
     const idMap = {}
 
     for (let i = 0; i < sorted.length; i++) {
@@ -340,7 +327,7 @@ export default function WBSTable({ projectId, tasks, loading, onAdd, onUpdate })
         order = Math.max(0, parseInt(parts[0], 10) - 1) + (mode === 'append' ? rootOrderOffset : 0)
       }
 
-      const ref = await addDoc(tasksRef, {
+      const newId = onAdd({
         name: t.name,
         parentId,
         order,
@@ -351,7 +338,7 @@ export default function WBSTable({ projectId, tasks, loading, onAdd, onUpdate })
         progress: t.progress || 0,
       })
 
-      if (code) idMap[code] = ref.id
+      if (code) idMap[code] = newId
       onProgress(Math.round(((i + 1) / sorted.length) * 100))
     }
   }

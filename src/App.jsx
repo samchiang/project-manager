@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useProjects, useTasks } from './hooks/useFirestore'
+import { useProjects, useTasks } from './hooks/useLocalStorage'
 import ProjectSidebar from './components/ProjectSidebar'
 import WBSTable from './components/WBSTable'
 import GanttChart from './components/GanttChart'
@@ -18,7 +18,7 @@ export default function App() {
   const [showPrint, setShowPrint] = useState(false)
 
   const { projects, loading: projLoading, addProject, updateProject, deleteProject } = useProjects()
-  const { tasks, loading: taskLoading, addTask, updateTask, deleteTask } = useTasks(projectId)
+  const { tasks, loading: taskLoading, addTask, updateTask, deleteTask, batchWrite } = useTasks(projectId)
 
   const project = projects.find(p => p.id === projectId)
 
@@ -99,6 +99,7 @@ export default function App() {
                   onAdd={addTask}
                   onUpdate={updateTask}
                   onDelete={deleteTask}
+                  onBatchWrite={batchWrite}
                 />
               )}
               {tab === 'gantt' && (
